@@ -251,13 +251,13 @@ jobs:
           DESC="$(cat "$README")"
 
           docker buildx imagetools create \
-            --annotation "index,manifest,manifest-descriptor:org.opencontainers.image.description=$DESC" \
+            --annotation "index:org.opencontainers.image.description=$DESC" \
             -t "$IMG:$PRIMARY" \
             "$IMG:$PRIMARY-amd64" \
             "$IMG:$PRIMARY-arm64"
 
           docker buildx imagetools create \
-            --annotation "index,manifest,manifest-descriptor:org.opencontainers.image.description=$DESC" \
+            --annotation "index:org.opencontainers.image.description=$DESC" \
             -t "$IMG:$PRIMARY-$DATE" \
             "$IMG:$PRIMARY-$DATE-amd64" \
             "$IMG:$PRIMARY-$DATE-arm64"
@@ -272,7 +272,7 @@ jobs:
 
           for alias in ${{ join(matrix.image.aliases, ' ') }}; do
             docker buildx imagetools create \
-              --annotation "index,manifest,manifest-descriptor:org.opencontainers.image.description=$DESC" \
+              --annotation "index:org.opencontainers.image.description=$DESC" \
               -t "$IMG:$alias" \
               "$IMG:$PRIMARY-amd64" \
               "$IMG:$PRIMARY-arm64"
