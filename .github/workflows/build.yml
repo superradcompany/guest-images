@@ -21,6 +21,7 @@ permissions:
 env:
   REGISTRY: ghcr.io
   OWNER: superradcompany
+  DOCKERHUB_NAMESPACE: microsandbox
 
 jobs:
   build:
@@ -33,28 +34,44 @@ jobs:
         image:
           - name: debian-systemd
             context: debian-systemd
+            dockerfile: debian-systemd/Dockerfile
             build_arg_name: DEBIAN_VERSION
             build_arg_value: bookworm
             primary_tag: '12'
             aliases: [bookworm, latest]
+            smoke: init
           - name: ubuntu-systemd
             context: ubuntu-systemd
+            dockerfile: ubuntu-systemd/Dockerfile
             build_arg_name: UBUNTU_VERSION
             build_arg_value: '24.04'
             primary_tag: '24.04'
             aliases: [noble, latest]
+            smoke: init
           - name: fedora-systemd
             context: fedora-systemd
+            dockerfile: fedora-systemd/Dockerfile
             build_arg_name: FEDORA_VERSION
             build_arg_value: '40'
             primary_tag: '40'
             aliases: [latest]
+            smoke: init
           - name: alpine-openrc
             context: alpine-openrc
+            dockerfile: alpine-openrc/Dockerfile
             build_arg_name: ALPINE_VERSION
             build_arg_value: '3.20'
             primary_tag: '3.20'
             aliases: [latest]
+            smoke: init
+          - name: debian-desktop
+            context: .
+            dockerfile: debian-desktop/Dockerfile
+            build_arg_name: DEBIAN_VERSION
+            build_arg_value: bookworm
+            primary_tag: '12'
+            aliases: [bookworm, latest]
+            smoke: desktop
         include:
           - platform: linux/amd64
             runner: ubuntu-latest
@@ -82,6 +99,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.image.context }}
+          file: ${{ matrix.image.dockerfile }}
           platforms: ${{ matrix.platform }}
           load: true
           push: false
@@ -96,6 +114,27 @@ jobs:
             ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }} \
             sh -c 'for p in /sbin/init /lib/systemd/systemd /usr/lib/systemd/systemd; do [ -x "$p" ] && echo "found init at $p" && exit 0; done; echo "no init binary found"; exit 1'
 
+      - name: Smoke test (desktop VNC stack present)
+        if: matrix.image.smoke == 'desktop'
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} \
+            ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }} \
+            sh -c 'set -eu; for bin in Xtigervnc openbox tint2 chromium xdotool scrot xclip /usr/local/bin/msb-vnc-start /usr/local/bin/msb-desktop-start; do command -v "$bin" >/dev/null; done; test -L /etc/systemd/system/multi-user.target.wants/msb-vnc.service; test -L /etc/systemd/system/multi-user.target.wants/msb-desktop.service; echo "desktop stack verified"'
+
+      - name: Check Docker Hub credentials
+        id: dockerhub
+        if: github.event_name != 'pull_request'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::DOCKERHUB_USERNAME/DOCKERHUB_TOKEN not set; skipping Docker Hub publish."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Log in to ghcr.io
         if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
@@ -104,19 +143,40 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Log in to Docker Hub
+        if: github.event_name != 'pull_request' && steps.dockerhub.outputs.enabled == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Compute per-platform publish tags
+        id: tags
+        if: github.event_name != 'pull_request'
+        run: |
+          {
+            echo "list<<EOF"
+            echo "${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image.name }}:${{ matrix.image.primary_tag }}-${{ steps.platform.outputs.suffix }}"
+            echo "${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image.name }}:${{ matrix.image.primary_tag }}-${{ steps.date.outputs.stamp }}-${{ steps.platform.outputs.suffix }}"
+            if [ "${{ steps.dockerhub.outputs.enabled }}" = "true" ]; then
+              echo "docker.io/${{ env.DOCKERHUB_NAMESPACE }}/${{ matrix.image.name }}:${{ matrix.image.primary_tag }}-${{ steps.platform.outputs.suffix }}"
+              echo "docker.io/${{ env.DOCKERHUB_NAMESPACE }}/${{ matrix.image.name }}:${{ matrix.image.primary_tag }}-${{ steps.date.outputs.stamp }}-${{ steps.platform.outputs.suffix }}"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Build and push (per-platform)
         if: github.event_name != 'pull_request'
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.image.context }}
+          file: ${{ matrix.image.dockerfile }}
           platforms: ${{ matrix.platform }}
           push: true
           provenance: false
           build-args: |
             ${{ matrix.image.build_arg_name }}=${{ matrix.image.build_arg_value }}
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image.name }}:${{ matrix.image.primary_tag }}-${{ steps.platform.outputs.suffix }}
-            ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image.name }}:${{ matrix.image.primary_tag }}-${{ steps.date.outputs.stamp }}-${{ steps.platform.outputs.suffix }}
+          tags: ${{ steps.tags.outputs.list }}
 
   manifest:
     name: Publish multi-arch manifest for ${{ matrix.image.name }}
@@ -139,6 +199,9 @@ jobs:
           - name: alpine-openrc
             primary_tag: '3.20'
             aliases: [latest]
+          - name: debian-desktop
+            primary_tag: '12'
+            aliases: [bookworm, latest]
 
     steps:
       - uses: actions/checkout@v4
@@ -147,6 +210,19 @@ jobs:
         id: date
         run: echo "stamp=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
+      - name: Check Docker Hub credentials
+        id: dockerhub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::DOCKERHUB_USERNAME/DOCKERHUB_TOKEN not set; skipping Docker Hub manifest publish."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Log in to ghcr.io
         uses: docker/login-action@v3
         with:
@@ -154,7 +230,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build multi-arch manifest (primary + dated tags)
+      - name: Log in to Docker Hub
+        if: steps.dockerhub.outputs.enabled == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build multi-arch manifest on ghcr.io (primary + dated tags)
         run: |
           set -euo pipefail
           IMG="${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image.name }}"
@@ -168,18 +251,18 @@ jobs:
           DESC="$(cat "$README")"
 
           docker buildx imagetools create \
-            --annotation "index,manifest,manifest-descriptor:org.opencontainers.image.description=$DESC" \
+            --annotation "index:org.opencontainers.image.description=$DESC" \
             -t "$IMG:$PRIMARY" \
             "$IMG:$PRIMARY-amd64" \
             "$IMG:$PRIMARY-arm64"
 
           docker buildx imagetools create \
-            --annotation "index,manifest,manifest-descriptor:org.opencontainers.image.description=$DESC" \
+            --annotation "index:org.opencontainers.image.description=$DESC" \
             -t "$IMG:$PRIMARY-$DATE" \
             "$IMG:$PRIMARY-$DATE-amd64" \
             "$IMG:$PRIMARY-$DATE-arm64"
 
-      - name: Build multi-arch manifest (aliases)
+      - name: Build multi-arch manifest on ghcr.io (aliases)
         run: |
           set -euo pipefail
           IMG="${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image.name }}"
@@ -189,7 +272,32 @@ jobs:
 
           for alias in ${{ join(matrix.image.aliases, ' ') }}; do
             docker buildx imagetools create \
-              --annotation "index,manifest,manifest-descriptor:org.opencontainers.image.description=$DESC" \
+              --annotation "index:org.opencontainers.image.description=$DESC" \
+              -t "$IMG:$alias" \
+              "$IMG:$PRIMARY-amd64" \
+              "$IMG:$PRIMARY-arm64"
+          done
+
+      - name: Build multi-arch manifest on Docker Hub (primary, dated, aliases)
+        if: steps.dockerhub.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          IMG="docker.io/${{ env.DOCKERHUB_NAMESPACE }}/${{ matrix.image.name }}"
+          PRIMARY="${{ matrix.image.primary_tag }}"
+          DATE="${{ steps.date.outputs.stamp }}"
+
+          docker buildx imagetools create \
+            -t "$IMG:$PRIMARY" \
+            "$IMG:$PRIMARY-amd64" \
+            "$IMG:$PRIMARY-arm64"
+
+          docker buildx imagetools create \
+            -t "$IMG:$PRIMARY-$DATE" \
+            "$IMG:$PRIMARY-$DATE-amd64" \
+            "$IMG:$PRIMARY-$DATE-arm64"
+
+          for alias in ${{ join(matrix.image.aliases, ' ') }}; do
+            docker buildx imagetools create \
               -t "$IMG:$alias" \
               "$IMG:$PRIMARY-amd64" \
               "$IMG:$PRIMARY-arm64"

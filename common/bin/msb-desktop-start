@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Launch the lightweight X11 desktop session on the Xtigervnc display.
+set -euo pipefail
+
+export DISPLAY="${DISPLAY:-:0}"
+export HOME="${HOME:-/root}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
+mkdir -p "${XDG_RUNTIME_DIR}"
+chmod 700 "${XDG_RUNTIME_DIR}"
+
+DISPLAY_NUM="${DISPLAY#:}"
+DISPLAY_NUM="${DISPLAY_NUM%%.*}"
+SOCKET="/tmp/.X11-unix/X${DISPLAY_NUM}"
+
+for _ in $(seq 1 50); do
+  [ -S "${SOCKET}" ] && break
+  sleep 0.1
+done
+
+if [ ! -S "${SOCKET}" ]; then
+  echo "msb-desktop: timed out waiting for X11 socket ${SOCKET}" >&2
+  exit 1
+fi
+
+# Solid dark background and bidirectional X11 <-> VNC clipboard sync.
+xsetroot -solid "#0e0f14" || true
+autocutsel -fork -selection CLIPBOARD || true
+autocutsel -fork -selection PRIMARY || true
+
+# Launch minimalist taskbar in the background, then hand off to openbox.
+tint2 -c /etc/msb/tint2rc >/dev/null 2>&1 &
+
+exec openbox-session

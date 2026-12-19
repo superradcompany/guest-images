@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Launch Xtigervnc on guest loopback for Microsandbox's authenticated Desktop tab.
+set -euo pipefail
+
+DISPLAY_NUM="${VNC_DISPLAY_NUM:-0}"
+PORT="${VNC_PORT:-5900}"
+RESOLUTION="${VNC_RESOLUTION:-1280x800}"
+DEPTH="${VNC_DEPTH:-24}"
+DESKTOP_NAME="${VNC_DESKTOP_NAME:-microsandbox desktop}"
+
+# Clear stale X11 locks left behind after ungraceful exits or snapshot restores.
+rm -f "/tmp/.X${DISPLAY_NUM}-lock" "/tmp/.X11-unix/X${DISPLAY_NUM}"
+mkdir -p /tmp/.X11-unix
+chmod 1777 /tmp/.X11-unix
+
+exec /usr/bin/Xtigervnc ":${DISPLAY_NUM}" \
+  -localhost yes \
+  -rfbport "${PORT}" \
+  -SecurityTypes None \
+  -AlwaysShared \
+  -AcceptSetDesktopSize=1 \
+  -geometry "${RESOLUTION}" \
+  -depth "${DEPTH}" \
+  -dpi 96 \
+  -desktop "${DESKTOP_NAME}" \
+  -pn
