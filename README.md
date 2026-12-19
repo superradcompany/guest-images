@@ -1,22 +1,30 @@
 # Guest images
 
-A small collection of optional base images that bundle a real init system (systemd, OpenRC) for use with [microsandbox](https://github.com/superradcompany/microsandbox).
+Official base and platform images for [microsandbox](https://github.com/superradcompany/microsandbox) and Microsandbox Cloud — covering both bare init-system bases (`systemd`, `OpenRC`) and batteries-included cloud images (`desktop`, with shared platform layers under `common/`).
+
+## Official cloud images
+
+| Image | Base | Init | Bundled | Primary tag | Pull |
+|-------|------|------|---------|-------------|------|
+| [`debian-desktop`](./debian-desktop) | `debian:bookworm` | systemd | `Xtigervnc` (:5900), Openbox, tint2, Chromium, `xdotool`, `scrot`, `xclip` | `:12`, `:bookworm` | `microsandbox/debian-desktop:12` |
+
+## Bare init base images
 
 You don't need these to run microsandbox. Its default agent-as-PID-1 is enough for one-shot processes and most workloads. Reach for these when you specifically need `systemctl`, `loginctl`, dbus, or a workload that ships only as a `.deb` / `.rpm` with a service unit.
 
 | Image | Base | Init | Primary tag | Pull |
 |-------|------|------|-------------|------|
-| [`debian-systemd`](./debian-systemd) | `debian:bookworm` | systemd | `:12`, `:bookworm` | `ghcr.io/superradcompany/debian-systemd:12` |
-| [`ubuntu-systemd`](./ubuntu-systemd) | `ubuntu:24.04` | systemd | `:24.04`, `:noble` | `ghcr.io/superradcompany/ubuntu-systemd:24.04` |
-| [`fedora-systemd`](./fedora-systemd) | `fedora:40` | systemd | `:40` | `ghcr.io/superradcompany/fedora-systemd:40` |
-| [`alpine-openrc`](./alpine-openrc) | `alpine:3.20` | OpenRC + BusyBox | `:3.20` | `ghcr.io/superradcompany/alpine-openrc:3.20` |
+| [`debian-systemd`](./debian-systemd) | `debian:bookworm` | systemd | `:12`, `:bookworm` | `microsandbox/debian-systemd:12` |
+| [`ubuntu-systemd`](./ubuntu-systemd) | `ubuntu:24.04` | systemd | `:24.04`, `:noble` | `microsandbox/ubuntu-systemd:24.04` |
+| [`fedora-systemd`](./fedora-systemd) | `fedora:40` | systemd | `:40` | `microsandbox/fedora-systemd:40` |
+| [`alpine-openrc`](./alpine-openrc) | `alpine:3.20` | OpenRC + BusyBox | `:3.20` | `microsandbox/alpine-openrc:3.20` |
 
-All images are published as `linux/amd64` + `linux/arm64` multi-arch manifests on `ghcr.io/superradcompany/<name>:<tag>`.
+All images are published as `linux/amd64` + `linux/arm64` multi-arch manifests on Docker Hub (`microsandbox/<name>:<tag>`) and mirrored to GHCR (`ghcr.io/superradcompany/<name>:<tag>`).
 
 ## Use
 
 ```bash
-msb run ghcr.io/superradcompany/debian-systemd:12 \
+msb run microsandbox/debian-systemd:12 \
   --memory 1G --cpus 2 \
   --init auto \
   -- bash
@@ -43,4 +51,4 @@ Rebuilt weekly (Monday 06:00 UTC) so each image picks up its upstream base's sec
 
 1. Add a directory `<name>/` at the repo root with `Dockerfile` and `README.md`.
 2. Add a matrix entry in `.github/workflows/build.yml` (both the `build` and `manifest` jobs).
-3. Open a PR. CI builds and smoke-tests every image on every PR; pushes to GHCR only happen on the weekly rebuild.
+3. Open a PR. CI builds and smoke-tests every image on every PR; pushes to Docker Hub (requires `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repo secrets) and GHCR happen on `workflow_dispatch` and the weekly rebuild.
