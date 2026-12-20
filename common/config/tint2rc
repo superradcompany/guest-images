@@ -1,52 +1,60 @@
-# Minimal dark taskbar for Microsandbox Desktop
+# Minimal dark taskbar for Microsandbox Desktop (1x / 96 DPI)
+
+# Background 1: Panel bar (top 1px separator)
 rounded = 0
-border_width = 0
+border_width = 1
+border_sides = T
+background_color = #101118 100
+border_color = #232534 100
+
+# Background 2: Inactive task pill
+rounded = 3
+border_width = 1
 border_sides = TBLR
-background_color = #14151c 100
-border_color = #2a2c38 100
+background_color = #171823 100
+border_color = #262838 100
 
-rounded = 2
+# Background 3: Active task pill (purple focus border)
+rounded = 3
 border_width = 1
-background_color = #1e202b 100
-border_color = #36394a 100
-
-rounded = 2
-border_width = 1
-background_color = #2a2d3d 100
+border_sides = TBLR
+background_color = #1f1e30 100
 border_color = #7c5cff 100
 
 panel_items = LTC
-panel_size = 100% 30
+panel_size = 100% 40
 panel_margin = 0 0
-panel_padding = 6 3 6
+panel_padding = 10 5 10
 panel_background_id = 1
 panel_position = bottom center horizontal
 panel_layer = top
 panel_monitor = all
 
-launcher_padding = 4 2 6
+launcher_padding = 4 2 10
 launcher_background_id = 0
-launcher_icon_size = 18
+launcher_icon_theme = Papirus-Dark
+launcher_icon_size = 24
 launcher_item_app = /usr/share/applications/xfce4-terminal.desktop
 launcher_item_app = /usr/share/applications/chromium.desktop
+launcher_item_app = /usr/share/applications/pcmanfm.desktop
 
 taskbar_mode = single_desktop
-taskbar_padding = 4 2 4
+taskbar_padding = 6 1 6
 taskbar_background_id = 0
 taskbar_active_background_id = 0
 task_text = 1
 task_icon = 1
 task_centered = 0
-task_maximum_size = 200 24
-task_padding = 6 2 4
-task_font = DejaVu Sans 9
-task_font_color = #cbd5e1 100
+task_maximum_size = 240 30
+task_padding = 10 4 8
+task_font = Sans 10
+task_font_color = #94a3b8 100
 task_active_font_color = #f8fafc 100
 task_background_id = 2
 task_active_background_id = 3
 
 time1_format = %H:%M
-time1_font = DejaVu Sans Mono 9
+time1_font = JetBrains Mono 10
 clock_font_color = #94a3b8 100
-clock_padding = 6 0
+clock_padding = 10 0
 clock_background_id = 0

@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Set, persist, and maintain the X11 desktop wallpaper across dynamic VNC resizes.
+# Usage:
+#   msb-wallpaper <name|path>   Set and persist wallpaper (e.g. prism-waves)
+#   msb-wallpaper --apply       Apply saved (or default) wallpaper once
+#   msb-wallpaper --watch       Re-apply wallpaper whenever X11 resolution changes
+set -euo pipefail
+
+if [ "$(id -u)" -eq 0 ] && id -u msb >/dev/null 2>&1; then
+  exec runuser -u msb -- env DISPLAY="${DISPLAY:-:0}" VNC_WALLPAPER="${VNC_WALLPAPER:-}" "$0" "$@"
+fi
+
+export DISPLAY="${DISPLAY:-:0}"
+export HOME="${HOME:-/home/msb}"
+
+WALLPAPER_DIR="/usr/share/backgrounds/msb"
+DEFAULT_WALLPAPER="${VNC_WALLPAPER:-prism-waves}"
+STATE_FILE="${HOME}/.config/msb/wallpaper"
+
+resolve_path() {
+  local spec="$1"
+  if [ -f "${spec}" ]; then
+    printf '%s\n' "${spec}"
+    return 0
+  fi
+  if [ -f "${WALLPAPER_DIR}/${spec}.jpg" ]; then
+    printf '%s\n' "${WALLPAPER_DIR}/${spec}.jpg"
+    return 0
+  fi
+  if [ -f "${WALLPAPER_DIR}/${spec}" ]; then
+    printf '%s\n' "${WALLPAPER_DIR}/${spec}"
+    return 0
+  fi
+  return 1
+}
+
+apply_wallpaper() {
+  local spec=""
+  if [ -f "${STATE_FILE}" ]; then
+    spec="$(head -n 1 "${STATE_FILE}" 2>/dev/null || true)"
+  fi
+  if [ -z "${spec}" ]; then
+    spec="${DEFAULT_WALLPAPER}"
+  fi
+
+  local path=""
+  if ! path="$(resolve_path "${spec}")"; then
+    path="$(resolve_path "${DEFAULT_WALLPAPER}")" || return 1
+  fi
+
+  feh --no-fehbg --bg-fill "${path}"
+}
+
+current_geometry() {
+  xrandr --current 2>/dev/null | sed -n 's/.*current \([0-9]* x [0-9]*\).*/\1/p' | head -n 1
+}
+
+case "${1:---apply}" in
+  --apply)
+    apply_wallpaper
+    ;;
+  --watch)
+    last_geom="$(current_geometry || true)"
+    while true; do
+      sleep 1
+      geom="$(current_geometry || true)"
+      if [ -n "${geom}" ] && [ "${geom}" != "${last_geom}" ]; then
+        last_geom="${geom}"
+        apply_wallpaper || true
+      fi
+    done
+    ;;
+  *)
+    target="$(resolve_path "$1")" || {
+      echo "msb-wallpaper: unknown wallpaper '$1'" >&2
+      exit 1
+    }
+    mkdir -p "$(dirname "${STATE_FILE}")"
+    printf '%s\n' "$1" >"${STATE_FILE}"
+    feh --no-fehbg --bg-fill "${target}"
+    ;;
+esac

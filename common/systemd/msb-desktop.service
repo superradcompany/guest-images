@@ -6,8 +6,11 @@ PartOf=msb-vnc.service
 
 [Service]
 Type=simple
+User=msb
+Group=msb
 Environment=DISPLAY=:0
-Environment=HOME=/root
+Environment=HOME=/home/msb
+Environment=XDG_RUNTIME_DIR=/tmp/runtime-msb
 ExecStart=/usr/local/bin/msb-desktop-start
 Restart=always
 RestartSec=1

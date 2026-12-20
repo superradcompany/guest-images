@@ -4,21 +4,27 @@ set -euo pipefail
 
 DISPLAY_NUM="${VNC_DISPLAY_NUM:-0}"
 PORT="${VNC_PORT:-5900}"
-RESOLUTION="${VNC_RESOLUTION:-1280x800}"
+RESOLUTION="${VNC_RESOLUTION:-1440x900}"
 DEPTH="${VNC_DEPTH:-24}"
 DESKTOP_NAME="${VNC_DESKTOP_NAME:-microsandbox desktop}"
 
 # Clear stale X11 locks left behind after ungraceful exits or snapshot restores.
-rm -f "/tmp/.X${DISPLAY_NUM}-lock" "/tmp/.X11-unix/X${DISPLAY_NUM}"
-mkdir -p /tmp/.X11-unix
-chmod 1777 /tmp/.X11-unix
+rm -f "/tmp/.X${DISPLAY_NUM}-lock" "/tmp/.X11-unix/X${DISPLAY_NUM}" 2>/dev/null || true
+if [ ! -d /tmp/.X11-unix ]; then
+  mkdir -p /tmp/.X11-unix
+  chmod 1777 /tmp/.X11-unix 2>/dev/null || true
+fi
 
+# Disable PRIMARY selection syncing so mouse text selection never clobbers
+# explicit CLIPBOARD contents (TigerVNC natively syncs X11 CLIPBOARD).
 exec /usr/bin/Xtigervnc ":${DISPLAY_NUM}" \
   -localhost yes \
   -rfbport "${PORT}" \
   -SecurityTypes None \
   -AlwaysShared \
   -AcceptSetDesktopSize=1 \
+  -SendPrimary=0 \
+  -SetPrimary=0 \
   -geometry "${RESOLUTION}" \
   -depth "${DEPTH}" \
   -dpi 96 \

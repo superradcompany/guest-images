@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <openbox_menu xmlns="http://openbox.org/3.4/menu">
-  <menu id="root-menu" label="Microsandbox">
+  <menu id="root-menu" label="Desktop">
     <item label="Terminal">
       <action name="Execute">
         <command>xfce4-terminal</command>
@@ -11,6 +11,24 @@
         <command>chromium</command>
       </action>
     </item>
+    <item label="Files">
+      <action name="Execute">
+        <command>pcmanfm</command>
+      </action>
+    </item>
+    <separator />
+    <menu id="background-menu" label="Background">
+      <item label="Prism Waves">
+        <action name="Execute">
+          <command>/usr/local/bin/msb-wallpaper prism-waves</command>
+        </action>
+      </item>
+      <item label="Desert Dusk">
+        <action name="Execute">
+          <command>/usr/local/bin/msb-wallpaper desert-dusk</command>
+        </action>
+      </item>
+    </menu>
     <separator />
     <item label="Reconfigure">
       <action name="Reconfigure" />

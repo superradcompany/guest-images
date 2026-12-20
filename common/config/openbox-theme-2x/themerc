@@ -1,0 +1,85 @@
+# MicrosandboxDark-2x Openbox 3 theme (2x / Retina) — doubled borders, padding, and handles.
+
+border.width: 3
+padding.width: 18
+padding.height: 11
+window.handle.width: 7
+window.client.padding.width: 0
+window.client.padding.height: 0
+
+window.active.border.color: #3b3556
+window.inactive.border.color: #1f212d
+window.active.title.separator.color: #232534
+window.inactive.title.separator.color: #181a24
+
+window.active.title.bg: flat solid
+window.active.title.bg.color: #14151e
+window.inactive.title.bg: flat solid
+window.inactive.title.bg.color: #0f1017
+
+window.active.handle.bg: flat solid
+window.active.handle.bg.color: #14151e
+window.inactive.handle.bg: flat solid
+window.inactive.handle.bg.color: #0f1017
+window.active.grip.bg: flat solid
+window.active.grip.bg.color: #3b3556
+window.inactive.grip.bg: flat solid
+window.inactive.grip.bg.color: #1f212d
+
+window.active.label.bg: parentrelative
+window.active.label.text.color: #e2e8f0
+window.inactive.label.bg: parentrelative
+window.inactive.label.text.color: #64748b
+window.label.text.justify: left
+
+window.active.button.unpressed.bg: parentrelative
+window.active.button.unpressed.image.color: #94a3b8
+window.active.button.pressed.bg: flat solid
+window.active.button.pressed.bg.color: #7c5cff
+window.active.button.pressed.image.color: #ffffff
+window.active.button.hover.bg: flat solid
+window.active.button.hover.bg.color: #262838
+window.active.button.hover.image.color: #f8fafc
+window.active.button.disabled.bg: parentrelative
+window.active.button.disabled.image.color: #334155
+
+window.inactive.button.unpressed.bg: parentrelative
+window.inactive.button.unpressed.image.color: #475569
+window.inactive.button.pressed.bg: parentrelative
+window.inactive.button.pressed.image.color: #94a3b8
+window.inactive.button.hover.bg: flat solid
+window.inactive.button.hover.bg.color: #1d1f2b
+window.inactive.button.hover.image.color: #cbd5e1
+window.inactive.button.disabled.bg: parentrelative
+window.inactive.button.disabled.image.color: #334155
+
+menu.border.width: 2
+menu.border.color: #2b2e40
+menu.overlap.x: -4
+menu.overlap.y: 0
+menu.title.bg: flat solid
+menu.title.bg.color: #101118
+menu.title.text.color: #94a3b8
+menu.title.text.justify: left
+menu.items.bg: flat solid
+menu.items.bg.color: #14151e
+menu.items.text.color: #e2e8f0
+menu.items.disabled.text.color: #475569
+menu.items.active.bg: flat solid
+menu.items.active.bg.color: #7c5cff
+menu.items.active.text.color: #ffffff
+menu.separator.color: #232534
+menu.separator.width: 2
+menu.separator.padding.width: 12
+menu.separator.padding.height: 8
+
+osd.border.width: 2
+osd.border.color: #3b3556
+osd.bg: flat solid
+osd.bg.color: #14151e
+osd.label.bg: parentrelative
+osd.label.text.color: #f8fafc
+osd.hilight.bg: flat solid
+osd.hilight.bg.color: #7c5cff
+osd.unhilight.bg: flat solid
+osd.unhilight.bg.color: #232534

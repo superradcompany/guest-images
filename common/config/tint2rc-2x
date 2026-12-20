@@ -1,0 +1,60 @@
+# Minimal dark taskbar for Microsandbox Desktop (2x / 192 DPI Retina)
+
+# Background 1: Panel bar (top 2px separator)
+rounded = 0
+border_width = 2
+border_sides = T
+background_color = #101118 100
+border_color = #232534 100
+
+# Background 2: Inactive task pill
+rounded = 6
+border_width = 2
+border_sides = TBLR
+background_color = #171823 100
+border_color = #262838 100
+
+# Background 3: Active task pill (purple focus border)
+rounded = 6
+border_width = 2
+border_sides = TBLR
+background_color = #1f1e30 100
+border_color = #7c5cff 100
+
+panel_items = LTC
+panel_size = 100% 76
+panel_margin = 0 0
+panel_padding = 18 10 18
+panel_background_id = 1
+panel_position = bottom center horizontal
+panel_layer = top
+panel_monitor = all
+
+launcher_padding = 8 4 18
+launcher_background_id = 0
+launcher_icon_theme = Papirus-Dark
+launcher_icon_size = 44
+launcher_item_app = /usr/share/applications/xfce4-terminal.desktop
+launcher_item_app = /usr/share/applications/chromium.desktop
+launcher_item_app = /usr/share/applications/pcmanfm.desktop
+
+taskbar_mode = single_desktop
+taskbar_padding = 12 2 12
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+task_text = 1
+task_icon = 1
+task_centered = 0
+task_maximum_size = 460 56
+task_padding = 18 8 14
+task_font = Sans 20
+task_font_color = #94a3b8 100
+task_active_font_color = #f8fafc 100
+task_background_id = 2
+task_active_background_id = 3
+
+time1_format = %H:%M
+time1_font = JetBrains Mono 20
+clock_font_color = #94a3b8 100
+clock_padding = 18 0
+clock_background_id = 0
