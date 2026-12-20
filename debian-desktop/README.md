@@ -21,16 +21,16 @@ Once running, open the **Desktop** tab in the Microsandbox dashboard (or forward
 
 `debian:bookworm` plus:
 
-- **Init & services:** `systemd` (`/sbin/init` -> `/lib/systemd/systemd`) with `msb-vnc.service` and `msb-desktop.service` enabled (`Restart=always`).
-- **VNC server:** `Xtigervnc` bound to `127.0.0.1:5900` with dynamic browser resize (`AcceptSetDesktopSize=1`) and bidirectional clipboard sync (`autocutsel`).
-- **Desktop & browser:** `openbox`, `tint2`, `xfce4-terminal`, `chromium` (pre-configured for microVM execution), and DejaVu / Liberation / Noto Emoji fonts.
+- **Init & services:** `systemd` (`/sbin/init` -> `/lib/systemd/systemd`) with `msb-vnc.service` and `msb-desktop.service` enabled (`Restart=always`), running the VNC and desktop session under the unprivileged `msb` user (with passwordless `sudo`).
+- **VNC server:** `Xtigervnc` bound to `127.0.0.1:5900` with dynamic browser resize (`AcceptSetDesktopSize=1`) and native bidirectional `CLIPBOARD` sync (`SendPrimary=0`, `SetPrimary=0`).
+- **Desktop & browser:** `openbox`, `tint2`, `xfce4-terminal`, `chromium` (running non-root as `msb` with Chromium's native Linux namespace + seccomp sandbox enabled), `feh` + curated wallpapers (`/usr/share/backgrounds/msb`, switchable via right-click -> **Background** or `msb-wallpaper`), `xsettingsd` + `msb-desktop-scale` (live 1×/2× HiDPI scaling), and DejaVu / Liberation / Noto Emoji fonts.
 - **Automation & CLI tools:** `xdotool`, `scrot`, `xclip`, `bash`, `curl`, `git`, `jq`, `sudo`, `iproute2`, `procps`.
 
 ### Configuration environment variables
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `VNC_RESOLUTION` | `1280x800` | Initial framebuffer geometry (also resizes dynamically to match the browser viewer) |
+| `VNC_RESOLUTION` | `1440x900` | Initial framebuffer geometry (also resizes dynamically to match the browser viewer or selected resolution) |
 | `VNC_PORT` | `5900` | Loopback RFB port |
 | `VNC_DEPTH` | `24` | Color depth |
 

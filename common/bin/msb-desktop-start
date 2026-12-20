@@ -3,31 +3,36 @@
 set -euo pipefail
 
 export DISPLAY="${DISPLAY:-:0}"
-export HOME="${HOME:-/root}"
-export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-root}"
+export HOME="${HOME:-/home/msb}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-$(id -un)}"
 mkdir -p "${XDG_RUNTIME_DIR}"
 chmod 700 "${XDG_RUNTIME_DIR}"
 
-DISPLAY_NUM="${DISPLAY#:}"
-DISPLAY_NUM="${DISPLAY_NUM%%.*}"
-SOCKET="/tmp/.X11-unix/X${DISPLAY_NUM}"
-
+# Wait until Xtigervnc actually accepts X11 client connections (not just socket creation).
+ready=0
 for _ in $(seq 1 50); do
-  [ -S "${SOCKET}" ] && break
+  if xset q >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
   sleep 0.1
 done
 
-if [ ! -S "${SOCKET}" ]; then
-  echo "msb-desktop: timed out waiting for X11 socket ${SOCKET}" >&2
+if [ "${ready}" -ne 1 ]; then
+  echo "msb-desktop: timed out waiting for X11 server on ${DISPLAY}" >&2
   exit 1
 fi
 
-# Solid dark background and bidirectional X11 <-> VNC clipboard sync.
-xsetroot -solid "#0e0f14" || true
-autocutsel -fork -selection CLIPBOARD || true
-autocutsel -fork -selection PRIMARY || true
+# Seed runtime configs in /tmp for live 1x/2x HiDPI switching.
+cp -f /etc/msb/xsettingsd-1x.conf /tmp/msb-xsettingsd.conf
+cp -f /etc/msb/tint2rc /tmp/msb-tint2rc
+echo "1" >/tmp/msb-desktop-scale
 
-# Launch minimalist taskbar in the background, then hand off to openbox.
-tint2 -c /etc/msb/tint2rc >/dev/null 2>&1 &
+/usr/local/bin/msb-wallpaper --apply || xsetroot -solid "#0e0f14" || true
+/usr/local/bin/msb-wallpaper --watch >/dev/null &
+
+# Launch XSETTINGS daemon (live GTK3/Chromium/Xft DPI updates) and taskbar.
+xsettingsd -c /tmp/msb-xsettingsd.conf >/dev/null &
+tint2 -c /tmp/msb-tint2rc >/dev/null &
 
 exec openbox-session

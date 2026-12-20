@@ -32,12 +32,18 @@ RUN chmod +x /tmp/install-base-tools.sh /tmp/install-desktop.sh \
 # conffiles never prompt dpkg during install).
 COPY common/bin/msb-vnc-start /usr/local/bin/msb-vnc-start
 COPY common/bin/msb-desktop-start /usr/local/bin/msb-desktop-start
+COPY common/bin/msb-desktop-scale /usr/local/bin/msb-desktop-scale
+COPY common/bin/msb-wallpaper /usr/local/bin/msb-wallpaper
 COPY common/systemd/msb-vnc.service /etc/systemd/system/msb-vnc.service
 COPY common/systemd/msb-desktop.service /etc/systemd/system/msb-desktop.service
 COPY common/config/openbox-menu.xml /etc/xdg/openbox/menu.xml
+COPY common/config/xsettingsd-1x.conf /etc/msb/xsettingsd-1x.conf
+COPY common/config/xsettingsd-2x.conf /etc/msb/xsettingsd-2x.conf
 COPY common/config/tint2rc /etc/msb/tint2rc
+COPY common/config/tint2rc-2x /etc/msb/tint2rc-2x
+COPY common/wallpapers /usr/share/backgrounds/msb
 
-RUN chmod +x /usr/local/bin/msb-vnc-start /usr/local/bin/msb-desktop-start \
+RUN chmod +x /usr/local/bin/msb-vnc-start /usr/local/bin/msb-desktop-start /usr/local/bin/msb-desktop-scale /usr/local/bin/msb-wallpaper \
     && mkdir -p /etc/systemd/system/multi-user.target.wants \
     && ln -sf /etc/systemd/system/msb-vnc.service /etc/systemd/system/multi-user.target.wants/msb-vnc.service \
     && ln -sf /etc/systemd/system/msb-desktop.service /etc/systemd/system/multi-user.target.wants/msb-desktop.service

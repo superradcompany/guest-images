@@ -119,7 +119,7 @@ jobs:
         run: |
           docker run --rm --platform ${{ matrix.platform }} \
             ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }} \
-            sh -c 'set -eu; for bin in Xtigervnc openbox tint2 chromium xdotool scrot xclip /usr/local/bin/msb-vnc-start /usr/local/bin/msb-desktop-start; do command -v "$bin" >/dev/null; done; test -L /etc/systemd/system/multi-user.target.wants/msb-vnc.service; test -L /etc/systemd/system/multi-user.target.wants/msb-desktop.service; echo "desktop stack verified"'
+            sh -c 'set -eu; for bin in Xtigervnc openbox tint2 chromium xdotool scrot xclip /usr/local/bin/msb-vnc-start /usr/local/bin/msb-desktop-start; do command -v "$bin" >/dev/null; done; id -u msb >/dev/null; grep -q "^User=msb$" /etc/systemd/system/msb-vnc.service; grep -q "^User=msb$" /etc/systemd/system/msb-desktop.service; ! grep -Eq -- "--no-sandbox|--disable-gpu-sandbox" /etc/chromium.d/microsandbox; test -L /etc/systemd/system/multi-user.target.wants/msb-vnc.service; test -L /etc/systemd/system/multi-user.target.wants/msb-desktop.service; echo "desktop stack verified"'
 
       - name: Check Docker Hub credentials
         id: dockerhub

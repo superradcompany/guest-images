@@ -12,6 +12,19 @@
       </action>
     </item>
     <separator />
+    <menu id="background-menu" label="Background">
+      <item label="Prism Waves">
+        <action name="Execute">
+          <command>/usr/local/bin/msb-wallpaper prism-waves</command>
+        </action>
+      </item>
+      <item label="Desert Dusk">
+        <action name="Execute">
+          <command>/usr/local/bin/msb-wallpaper desert-dusk</command>
+        </action>
+      </item>
+    </menu>
+    <separator />
     <item label="Reconfigure">
       <action name="Reconfigure" />
     </item>

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Live-switch guest X11/GTK/tint2 scale factor between 1x (96 DPI) and
+# 2x (192 DPI / HiDPI) for Microsandbox Desktop.
+# Idempotent: exits immediately when the requested scale is already active.
+set -euo pipefail
+
+if [ "$(id -u)" -eq 0 ] && id -u msb >/dev/null 2>&1; then
+  exec runuser -u msb -- env DISPLAY="${DISPLAY:-:0}" "$0" "$@"
+fi
+
+SCALE="${1:-1}"
+if [ "${SCALE}" != "1" ] && [ "${SCALE}" != "2" ]; then
+  echo "usage: msb-desktop-scale <1|2>" >&2
+  exit 2
+fi
+
+if [ -f /tmp/msb-desktop-scale ] && [ "$(cat /tmp/msb-desktop-scale 2>/dev/null || true)" = "${SCALE}" ]; then
+  exit 0
+fi
+
+export DISPLAY="${DISPLAY:-:0}"
+export HOME="${HOME:-/home/msb}"
+
+if ! xset q >/dev/null 2>&1; then
+  echo "msb-desktop-scale: X11 display ${DISPLAY} is not reachable" >&2
+  exit 1
+fi
+
+if [ "${SCALE}" = "2" ]; then
+  DPI=192
+  XSETTINGS_SRC="/etc/msb/xsettingsd-2x.conf"
+  TINT2_SRC="/etc/msb/tint2rc-2x"
+else
+  DPI=96
+  XSETTINGS_SRC="/etc/msb/xsettingsd-1x.conf"
+  TINT2_SRC="/etc/msb/tint2rc"
+fi
+
+# Update Xft.dpi in X11 resource database for Xft/Pango apps.
+printf 'Xft.dpi: %s\n' "${DPI}" | xrdb -merge
+
+# Live-reload xsettingsd so GTK3 apps (xfce4-terminal, Chromium) rescale cleanly.
+if [ -f "${XSETTINGS_SRC}" ]; then
+  cp -f "${XSETTINGS_SRC}" /tmp/msb-xsettingsd.conf
+  if pgrep -x xsettingsd >/dev/null 2>&1; then
+    pkill -HUP -x xsettingsd || true
+  else
+    xsettingsd -c /tmp/msb-xsettingsd.conf >/dev/null &
+  fi
+fi
+
+# Live-reload tint2 taskbar geometry & icon scale.
+if [ -f "${TINT2_SRC}" ]; then
+  cp -f "${TINT2_SRC}" /tmp/msb-tint2rc
+  if pgrep -x tint2 >/dev/null 2>&1; then
+    pkill -USR1 -x tint2 || true
+  fi
+fi
+
+echo "${SCALE}" >/tmp/msb-desktop-scale

@@ -4,7 +4,10 @@ After=local-fs.target network.target
 
 [Service]
 Type=simple
-Environment=HOME=/root
+User=msb
+Group=msb
+Environment=HOME=/home/msb
+ExecStartPre=+/bin/sh -c 'rm -f /tmp/.X0-lock /tmp/.X11-unix/X0 && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix'
 ExecStart=/usr/local/bin/msb-vnc-start
 Restart=always
 RestartSec=1

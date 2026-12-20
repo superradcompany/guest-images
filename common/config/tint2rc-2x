@@ -1,0 +1,52 @@
+# Minimal dark taskbar for Microsandbox Desktop (2x HiDPI)
+rounded = 0
+border_width = 0
+border_sides = TBLR
+background_color = #14151c 100
+border_color = #2a2c38 100
+
+rounded = 4
+border_width = 2
+background_color = #1e202b 100
+border_color = #36394a 100
+
+rounded = 4
+border_width = 2
+background_color = #2a2d3d 100
+border_color = #7c5cff 100
+
+panel_items = LTC
+panel_size = 100% 60
+panel_margin = 0 0
+panel_padding = 12 6 12
+panel_background_id = 1
+panel_position = bottom center horizontal
+panel_layer = top
+panel_monitor = all
+
+launcher_padding = 8 4 12
+launcher_background_id = 0
+launcher_icon_size = 36
+launcher_item_app = /usr/share/applications/xfce4-terminal.desktop
+launcher_item_app = /usr/share/applications/chromium.desktop
+
+taskbar_mode = single_desktop
+taskbar_padding = 8 4 8
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+task_text = 1
+task_icon = 1
+task_centered = 0
+task_maximum_size = 400 48
+task_padding = 12 4 8
+task_font = DejaVu Sans 18
+task_font_color = #cbd5e1 100
+task_active_font_color = #f8fafc 100
+task_background_id = 2
+task_active_background_id = 3
+
+time1_format = %H:%M
+time1_font = DejaVu Sans Mono 18
+clock_font_color = #94a3b8 100
+clock_padding = 12 0
+clock_background_id = 0
