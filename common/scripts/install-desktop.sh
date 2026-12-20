@@ -6,17 +6,13 @@ export DEBIAN_FRONTEND=noninteractive
 
 apt-get update
 apt-get install -y --no-install-recommends \
-  arc-theme \
   chromium \
   dbus-x11 \
   feh \
   fonts-dejavu-core \
-  fonts-jetbrains-mono \
   fonts-liberation \
   fonts-noto-color-emoji \
   openbox \
-  papirus-icon-theme \
-  pcmanfm \
   scrot \
   tigervnc-standalone-server \
   tint2 \
@@ -52,5 +48,5 @@ EOF
 # no --test-type warning suppression).
 mkdir -p /etc/chromium.d
 cat <<'EOF' >/etc/chromium.d/microsandbox
-export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --disable-dev-shm-usage --no-first-run --force-dark-mode --enable-features=WebUIDarkMode"
+export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --disable-dev-shm-usage --no-first-run"
 EOF

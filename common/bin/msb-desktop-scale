@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Live-switch guest X11/GTK/Openbox/tint2 scale factor between 1x (96 DPI) and
-# 2x (192 DPI / Retina) for Microsandbox Desktop HiDPI mode.
+# Live-switch guest X11/GTK/tint2 scale factor between 1x (96 DPI) and
+# 2x (192 DPI / HiDPI) for Microsandbox Desktop.
 # Idempotent: exits immediately when the requested scale is already active.
 set -euo pipefail
 
@@ -30,16 +30,14 @@ if [ "${SCALE}" = "2" ]; then
   DPI=192
   XSETTINGS_SRC="/etc/msb/xsettingsd-2x.conf"
   TINT2_SRC="/etc/msb/tint2rc-2x"
-  OPENBOX_RC_SRC="/etc/msb/openbox-rc-2x.xml"
 else
   DPI=96
   XSETTINGS_SRC="/etc/msb/xsettingsd-1x.conf"
   TINT2_SRC="/etc/msb/tint2rc"
-  OPENBOX_RC_SRC="/etc/xdg/openbox/rc.xml"
 fi
 
-# Update Xft.dpi in X11 resource database for Xft/Pango/Openbox/tint2/xterm.
-printf 'Xft.dpi: %s\nXft.antialias: 1\nXft.hinting: 1\nXft.hintstyle: hintslight\nXft.rgba: none\n' "${DPI}" | xrdb -merge
+# Update Xft.dpi in X11 resource database for Xft/Pango apps.
+printf 'Xft.dpi: %s\n' "${DPI}" | xrdb -merge
 
 # Live-reload xsettingsd so GTK3 apps (xfce4-terminal, Chromium) rescale cleanly.
 if [ -f "${XSETTINGS_SRC}" ]; then
@@ -57,12 +55,6 @@ if [ -f "${TINT2_SRC}" ]; then
   if pgrep -x tint2 >/dev/null 2>&1; then
     pkill -USR1 -x tint2 || true
   fi
-fi
-
-# Live-reload managed Openbox config in /tmp without touching user ~/.config/openbox/rc.xml.
-if [ ! -f "${HOME}/.config/openbox/rc.xml" ] && [ -f "${OPENBOX_RC_SRC}" ]; then
-  cp -f "${OPENBOX_RC_SRC}" /tmp/msb-openbox-rc.xml
-  openbox --reconfigure >/dev/null 2>&1 || true
 fi
 
 echo "${SCALE}" >/tmp/msb-desktop-scale

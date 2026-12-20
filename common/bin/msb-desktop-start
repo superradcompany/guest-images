@@ -4,8 +4,6 @@ set -euo pipefail
 
 export DISPLAY="${DISPLAY:-:0}"
 export HOME="${HOME:-/home/msb}"
-export LANG="${LANG:-C.UTF-8}"
-export GTK_THEME="${GTK_THEME:-Arc-Dark}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/runtime-$(id -un)}"
 mkdir -p "${XDG_RUNTIME_DIR}"
 chmod 700 "${XDG_RUNTIME_DIR}"
@@ -25,24 +23,16 @@ if [ "${ready}" -ne 1 ]; then
   exit 1
 fi
 
-# Seed managed runtime configs in /tmp for live 1x/2x HiDPI switching without
-# overwriting any user-owned ~/.config/openbox/rc.xml.
+# Seed runtime configs in /tmp for live 1x/2x HiDPI switching.
 cp -f /etc/msb/xsettingsd-1x.conf /tmp/msb-xsettingsd.conf
 cp -f /etc/msb/tint2rc /tmp/msb-tint2rc
-cp -f /etc/xdg/openbox/rc.xml /tmp/msb-openbox-rc.xml
 echo "1" >/tmp/msb-desktop-scale
 
-xrdb -merge /etc/msb/Xresources || true
-/usr/local/bin/msb-wallpaper --apply || xsetroot -solid "#0b0c12" || true
+/usr/local/bin/msb-wallpaper --apply || xsetroot -solid "#0e0f14" || true
 /usr/local/bin/msb-wallpaper --watch >/dev/null &
 
-# Launch XSETTINGS daemon (live GTK3/Chromium/Xft DPI & theme updates) and taskbar.
-# Keep stderr attached to the journal so failures remain visible in logs.
+# Launch XSETTINGS daemon (live GTK3/Chromium/Xft DPI updates) and taskbar.
 xsettingsd -c /tmp/msb-xsettingsd.conf >/dev/null &
 tint2 -c /tmp/msb-tint2rc >/dev/null &
 
-if [ -f "${HOME}/.config/openbox/rc.xml" ]; then
-  exec openbox-session
-fi
-
-exec openbox --config-file /tmp/msb-openbox-rc.xml
+exec openbox-session

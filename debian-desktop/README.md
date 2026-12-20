@@ -23,7 +23,7 @@ Once running, open the **Desktop** tab in the Microsandbox dashboard (or forward
 
 - **Init & services:** `systemd` (`/sbin/init` -> `/lib/systemd/systemd`) with `msb-vnc.service` and `msb-desktop.service` enabled (`Restart=always`), running the VNC and desktop session under the unprivileged `msb` user (with passwordless `sudo`).
 - **VNC server:** `Xtigervnc` bound to `127.0.0.1:5900` with dynamic browser resize (`AcceptSetDesktopSize=1`) and native bidirectional `CLIPBOARD` sync (`SendPrimary=0`, `SetPrimary=0`).
-- **Desktop & browser:** `openbox`, `tint2`, `xfce4-terminal`, `pcmanfm`, `chromium` (running non-root as `msb` with Chromium's native Linux namespace + seccomp sandbox enabled), `feh` + curated stock wallpapers (`/usr/share/backgrounds/msb`, switchable via right-click -> **Background** or `msb-wallpaper`), `xsettingsd` + `msb-desktop-scale` (live 1×/2× HiDPI scaling), `Arc-Dark` / `Papirus-Dark` themes, and JetBrains Mono / DejaVu / Liberation / Noto Emoji fonts.
+- **Desktop & browser:** `openbox`, `tint2`, `xfce4-terminal`, `chromium` (running non-root as `msb` with Chromium's native Linux namespace + seccomp sandbox enabled), `feh` + curated wallpapers (`/usr/share/backgrounds/msb`, switchable via right-click -> **Background** or `msb-wallpaper`), `xsettingsd` + `msb-desktop-scale` (live 1×/2× HiDPI scaling), and DejaVu / Liberation / Noto Emoji fonts.
 - **Automation & CLI tools:** `xdotool`, `scrot`, `xclip`, `bash`, `curl`, `git`, `jq`, `sudo`, `iproute2`, `procps`.
 
 ### Configuration environment variables

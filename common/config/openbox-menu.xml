@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <openbox_menu xmlns="http://openbox.org/3.4/menu">
-  <menu id="root-menu" label="Desktop">
+  <menu id="root-menu" label="Microsandbox">
     <item label="Terminal">
       <action name="Execute">
         <command>xfce4-terminal</command>
@@ -9,11 +9,6 @@
     <item label="Chromium">
       <action name="Execute">
         <command>chromium</command>
-      </action>
-    </item>
-    <item label="Files">
-      <action name="Execute">
-        <command>pcmanfm</command>
       </action>
     </item>
     <separator />

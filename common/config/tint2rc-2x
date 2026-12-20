@@ -1,60 +1,52 @@
-# Minimal dark taskbar for Microsandbox Desktop (2x / 192 DPI Retina)
-
-# Background 1: Panel bar (top 2px separator)
+# Minimal dark taskbar for Microsandbox Desktop (2x HiDPI)
 rounded = 0
-border_width = 2
-border_sides = T
-background_color = #101118 100
-border_color = #232534 100
-
-# Background 2: Inactive task pill
-rounded = 6
-border_width = 2
+border_width = 0
 border_sides = TBLR
-background_color = #171823 100
-border_color = #262838 100
+background_color = #14151c 100
+border_color = #2a2c38 100
 
-# Background 3: Active task pill (purple focus border)
-rounded = 6
+rounded = 4
 border_width = 2
-border_sides = TBLR
-background_color = #1f1e30 100
+background_color = #1e202b 100
+border_color = #36394a 100
+
+rounded = 4
+border_width = 2
+background_color = #2a2d3d 100
 border_color = #7c5cff 100
 
 panel_items = LTC
-panel_size = 100% 76
+panel_size = 100% 60
 panel_margin = 0 0
-panel_padding = 18 10 18
+panel_padding = 12 6 12
 panel_background_id = 1
 panel_position = bottom center horizontal
 panel_layer = top
 panel_monitor = all
 
-launcher_padding = 8 4 18
+launcher_padding = 8 4 12
 launcher_background_id = 0
-launcher_icon_theme = Papirus-Dark
-launcher_icon_size = 44
+launcher_icon_size = 36
 launcher_item_app = /usr/share/applications/xfce4-terminal.desktop
 launcher_item_app = /usr/share/applications/chromium.desktop
-launcher_item_app = /usr/share/applications/pcmanfm.desktop
 
 taskbar_mode = single_desktop
-taskbar_padding = 12 2 12
+taskbar_padding = 8 4 8
 taskbar_background_id = 0
 taskbar_active_background_id = 0
 task_text = 1
 task_icon = 1
 task_centered = 0
-task_maximum_size = 460 56
-task_padding = 18 8 14
-task_font = Sans 20
-task_font_color = #94a3b8 100
+task_maximum_size = 400 48
+task_padding = 12 4 8
+task_font = DejaVu Sans 18
+task_font_color = #cbd5e1 100
 task_active_font_color = #f8fafc 100
 task_background_id = 2
 task_active_background_id = 3
 
 time1_format = %H:%M
-time1_font = JetBrains Mono 20
+time1_font = DejaVu Sans Mono 18
 clock_font_color = #94a3b8 100
-clock_padding = 18 0
+clock_padding = 12 0
 clock_background_id = 0
