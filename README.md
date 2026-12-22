@@ -6,6 +6,7 @@ Official base and platform images for [microsandbox](https://github.com/superrad
 
 | Image | Base | Init | Bundled | Primary tag | Pull |
 |-------|------|------|---------|-------------|------|
+| [`debian-base`](./debian-base) | `debian:bookworm-slim` | agent (PID 1) | Node.js 22, Python 3, `git`, `curl`, `ripgrep`, `fd`, `jq`, `build-essential` | `:12`, `:bookworm` | `microsandbox/debian-base:12` |
 | [`debian-desktop`](./debian-desktop) | `debian:bookworm` | systemd | `Xtigervnc` (:5900), Openbox, tint2, Chromium, `xdotool`, `scrot`, `xclip` | `:12`, `:bookworm` | `microsandbox/debian-desktop:12` |
 
 ## Bare init base images
@@ -45,7 +46,7 @@ For reproducible builds, prefer a dated tag or a digest (`@sha256:…`).
 
 ## Rebuild cadence
 
-Rebuilt weekly (Monday 06:00 UTC) so each image picks up its upstream base's security patches without us having to do anything. The same Dockerfiles drive every rebuild, and each rebuild is gated by a smoke test that runs the produced image and verifies an init binary exists at one of the paths `--init auto` checks. Failed rebuilds leave the previous `:latest` digest in place rather than poisoning the tag.
+Rebuilt weekly (Monday 06:00 UTC) so each image picks up its upstream base's security patches without us having to do anything. The same Dockerfiles drive every rebuild, and each rebuild is gated by a smoke test verifying the image's expected binaries (init binary for `init`/`desktop` images, VNC/desktop stack for `desktop`, and the core dev toolchain for `base`). Failed rebuilds leave the previous `:latest` digest in place rather than poisoning the tag.
 
 ## Adding a new image
 
