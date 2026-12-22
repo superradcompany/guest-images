@@ -64,6 +64,14 @@ jobs:
             primary_tag: '3.20'
             aliases: [latest]
             smoke: init
+          - name: debian-base
+            context: .
+            dockerfile: debian-base/Dockerfile
+            build_arg_name: DEBIAN_VERSION
+            build_arg_value: bookworm
+            primary_tag: '12'
+            aliases: [bookworm, latest]
+            smoke: base
           - name: debian-desktop
             context: .
             dockerfile: debian-desktop/Dockerfile
@@ -109,10 +117,18 @@ jobs:
             ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }}
 
       - name: Smoke test (init binary present)
+        if: matrix.image.smoke == 'init' || matrix.image.smoke == 'desktop'
         run: |
           docker run --rm --platform ${{ matrix.platform }} \
             ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }} \
             sh -c 'for p in /sbin/init /lib/systemd/systemd /usr/lib/systemd/systemd; do [ -x "$p" ] && echo "found init at $p" && exit 0; done; echo "no init binary found"; exit 1'
+
+      - name: Smoke test (base dev stack present)
+        if: matrix.image.smoke == 'base'
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} \
+            ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }} \
+            sh -c 'set -eu; for bin in bash git curl wget jq rg fd gcc make python3 pip3 node npm npx; do command -v "$bin" >/dev/null; done; node -e "const [maj] = process.versions.node.split(\".\").map(Number); if (maj < 22) process.exit(1)"; python3 -m venv /tmp/smoke-venv && rm -rf /tmp/smoke-venv; test -d /workspace; echo "base dev stack verified: node $(node -v), $(python3 --version)"'
 
       - name: Smoke test (desktop VNC stack present)
         if: matrix.image.smoke == 'desktop'
@@ -199,6 +215,9 @@ jobs:
           - name: alpine-openrc
             primary_tag: '3.20'
             aliases: [latest]
+          - name: debian-base
+            primary_tag: '12'
+            aliases: [bookworm, latest]
           - name: debian-desktop
             primary_tag: '12'
             aliases: [bookworm, latest]
