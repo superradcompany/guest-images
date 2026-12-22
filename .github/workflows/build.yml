@@ -64,9 +64,9 @@ jobs:
             primary_tag: '3.20'
             aliases: [latest]
             smoke: init
-          - name: debian-base
+          - name: debian
             context: .
-            dockerfile: debian-base/Dockerfile
+            dockerfile: debian/Dockerfile
             build_arg_name: DEBIAN_VERSION
             build_arg_value: bookworm
             primary_tag: '12'
@@ -215,7 +215,7 @@ jobs:
           - name: alpine-openrc
             primary_tag: '3.20'
             aliases: [latest]
-          - name: debian-base
+          - name: debian
             primary_tag: '12'
             aliases: [bookworm, latest]
           - name: debian-desktop

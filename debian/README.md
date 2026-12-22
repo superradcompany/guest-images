@@ -1,18 +1,18 @@
-# `debian-base`
+# `debian`
 
-Official Microsandbox base image for coding agents and general dev sandboxes: Debian 12 (`bookworm-slim`) with Node.js 22 LTS, Python 3, `git`, `ripgrep`, `fd`, C/C++ build tools, and standard CLI utilities.
+Official Microsandbox Debian 12 image for coding agents and general dev sandboxes: `debian:bookworm-slim` with Node.js 22 LTS, Python 3, `git`, `ripgrep`, `fd`, C/C++ build tools, and standard CLI utilities.
 
 Runs directly under microsandbox's fast agent-as-PID-1 boot (no `systemd` / `--init auto` required).
 
 ## Use
 
 ```bash
-msb run ghcr.io/superradcompany/debian-base:12 \
+msb run ghcr.io/superradcompany/debian:12 \
   --memory 2G --cpus 2 \
   -- bash
 ```
 
-Also published to Docker Hub as `microsandbox/debian-base:12` when Docker Hub credentials are configured.
+Also published to Docker Hub as `microsandbox/debian:12` when Docker Hub credentials are configured.
 
 ## What's inside
 
