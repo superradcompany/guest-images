@@ -7,7 +7,7 @@ Official base and platform images for [microsandbox](https://github.com/superrad
 | Image | Base | Init | Bundled | Primary tag | Pull |
 |-------|------|------|---------|-------------|------|
 | [`debian`](./debian) | `debian:bookworm-slim` | agent (PID 1) | Node.js 22, Python 3, `git`, `curl`, `ripgrep`, `fd`, `jq`, `build-essential` | `:12`, `:bookworm` | `microsandbox/debian:12` |
-| [`debian-desktop`](./debian-desktop) | `debian:bookworm` | systemd | `Xtigervnc` (:5900), Openbox, tint2, Chromium, `xdotool`, `scrot`, `xclip` | `:12`, `:bookworm` | `microsandbox/debian-desktop:12` |
+| [`debian-desktop`](./debian-desktop) | `debian:12` | systemd | `debian:12` plus `Xtigervnc` (:5900), Openbox, tint2, Chromium, `xdotool`, `scrot`, `xclip` | `:12`, `:bookworm` | `microsandbox/debian-desktop:12` |
 
 ## Bare init base images
 

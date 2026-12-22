@@ -72,14 +72,6 @@ jobs:
             primary_tag: '12'
             aliases: [bookworm, latest]
             smoke: base
-          - name: debian-desktop
-            context: .
-            dockerfile: debian-desktop/Dockerfile
-            build_arg_name: DEBIAN_VERSION
-            build_arg_value: bookworm
-            primary_tag: '12'
-            aliases: [bookworm, latest]
-            smoke: desktop
         include:
           - platform: linux/amd64
             runner: ubuntu-latest
@@ -117,7 +109,7 @@ jobs:
             ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }}
 
       - name: Smoke test (init binary present)
-        if: matrix.image.smoke == 'init' || matrix.image.smoke == 'desktop'
+        if: matrix.image.smoke == 'init'
         run: |
           docker run --rm --platform ${{ matrix.platform }} \
             ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }} \
@@ -129,13 +121,6 @@ jobs:
           docker run --rm --platform ${{ matrix.platform }} \
             ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }} \
             sh -c 'set -eu; for bin in bash git curl wget jq rg fd gcc make python3 pip3 node npm npx; do command -v "$bin" >/dev/null; done; node -e "const [maj] = process.versions.node.split(\".\").map(Number); if (maj < 22) process.exit(1)"; python3 -m venv /tmp/smoke-venv && rm -rf /tmp/smoke-venv; test -d /workspace; echo "base dev stack verified: node $(node -v), $(python3 --version)"'
-
-      - name: Smoke test (desktop VNC stack present)
-        if: matrix.image.smoke == 'desktop'
-        run: |
-          docker run --rm --platform ${{ matrix.platform }} \
-            ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }} \
-            sh -c 'set -eu; for bin in Xtigervnc openbox tint2 chromium xdotool scrot xclip /usr/local/bin/msb-vnc-start /usr/local/bin/msb-desktop-start; do command -v "$bin" >/dev/null; done; id -u msb >/dev/null; grep -q "^User=msb$" /etc/systemd/system/msb-vnc.service; grep -q "^User=msb$" /etc/systemd/system/msb-desktop.service; ! grep -Eq -- "--no-sandbox|--disable-gpu-sandbox" /etc/chromium.d/microsandbox; test -L /etc/systemd/system/multi-user.target.wants/msb-vnc.service; test -L /etc/systemd/system/multi-user.target.wants/msb-desktop.service; echo "desktop stack verified"'
 
       - name: Check Docker Hub credentials
         id: dockerhub
@@ -216,9 +201,6 @@ jobs:
             primary_tag: '3.20'
             aliases: [latest]
           - name: debian
-            primary_tag: '12'
-            aliases: [bookworm, latest]
-          - name: debian-desktop
             primary_tag: '12'
             aliases: [bookworm, latest]
 
@@ -318,6 +300,219 @@ jobs:
           for alias in ${{ join(matrix.image.aliases, ' ') }}; do
             docker buildx imagetools create \
               -t "$IMG:$alias" \
+              "$IMG:$PRIMARY-amd64" \
+              "$IMG:$PRIMARY-arm64"
+          done
+
+  # Derived images built on top of the freshly published `debian:12` base image so
+  # workers sharing `debian:12` and `debian-desktop:12` deduplicate the base layers.
+  build-desktop:
+    name: Build debian-desktop:12 (${{ matrix.platform }})
+    needs: [build, manifest]
+    if: ${{ always() && needs.build.result == 'success' && (needs.manifest.result == 'success' || needs.manifest.result == 'skipped') }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Compute date stamp
+        id: date
+        run: echo "stamp=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Compute platform suffix
+        id: platform
+        run: |
+          suffix="${{ matrix.platform }}"
+          suffix="${suffix#linux/}"
+          echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
+
+      - name: Check Docker Hub credentials
+        id: dockerhub
+        if: github.event_name != 'pull_request'
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::DOCKERHUB_USERNAME/DOCKERHUB_TOKEN not set; skipping Docker Hub publish."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to ghcr.io
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: github.event_name != 'pull_request' && steps.dockerhub.outputs.enabled == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # On PRs, build `debian/Dockerfile` locally so `debian-desktop` is tested against
+      # the PR's version of `debian` rather than an older published digest.
+      - name: Build locally against PR debian base (pull_request)
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          docker build --platform ${{ matrix.platform }} \
+            --build-arg DEBIAN_VERSION=bookworm \
+            -f debian/Dockerfile \
+            -t debian:pr-base \
+            .
+          docker build --platform ${{ matrix.platform }} \
+            --build-arg BASE_IMAGE=debian:pr-base \
+            -f debian-desktop/Dockerfile \
+            -t debian-desktop:smoke-${{ steps.platform.outputs.suffix }} \
+            .
+
+      # On publish runs, build against the freshly published `ghcr.io/superradcompany/debian:12`
+      # multi-arch manifest so base layer digests match 1:1 on worker caches.
+      - name: Build against published debian:12 (load locally for smoke test)
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: debian-desktop/Dockerfile
+          platforms: ${{ matrix.platform }}
+          load: true
+          push: false
+          pull: true
+          build-args: |
+            BASE_IMAGE=${{ env.REGISTRY }}/${{ env.OWNER }}/debian:12
+          tags: |
+            debian-desktop:smoke-${{ steps.platform.outputs.suffix }}
+
+      - name: Smoke test (init, base dev stack, and desktop VNC stack present)
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} \
+            debian-desktop:smoke-${{ steps.platform.outputs.suffix }} \
+            sh -c 'set -eu; for p in /sbin/init /lib/systemd/systemd /usr/lib/systemd/systemd; do [ -x "$p" ] && found=1 && break; done; [ "${found:-0}" = 1 ]; for bin in bash git curl wget jq rg fd gcc make python3 pip3 node npm npx Xtigervnc openbox tint2 chromium xdotool scrot xclip /usr/local/bin/msb-vnc-start /usr/local/bin/msb-desktop-start; do command -v "$bin" >/dev/null; done; node -e "const [maj] = process.versions.node.split(\".\").map(Number); if (maj < 22) process.exit(1)"; test -d /workspace; id -u msb >/dev/null; grep -q "^User=msb$" /etc/systemd/system/msb-vnc.service; grep -q "^User=msb$" /etc/systemd/system/msb-desktop.service; ! grep -Eq -- "--no-sandbox|--disable-gpu-sandbox" /etc/chromium.d/microsandbox; test -L /etc/systemd/system/multi-user.target.wants/msb-vnc.service; test -L /etc/systemd/system/multi-user.target.wants/msb-desktop.service; echo "desktop + base stack verified"'
+
+      - name: Compute per-platform publish tags
+        id: tags
+        if: github.event_name != 'pull_request'
+        run: |
+          {
+            echo "list<<EOF"
+            echo "${{ env.REGISTRY }}/${{ env.OWNER }}/debian-desktop:12-${{ steps.platform.outputs.suffix }}"
+            echo "${{ env.REGISTRY }}/${{ env.OWNER }}/debian-desktop:12-${{ steps.date.outputs.stamp }}-${{ steps.platform.outputs.suffix }}"
+            if [ "${{ steps.dockerhub.outputs.enabled }}" = "true" ]; then
+              echo "docker.io/${{ env.DOCKERHUB_NAMESPACE }}/debian-desktop:12-${{ steps.platform.outputs.suffix }}"
+              echo "docker.io/${{ env.DOCKERHUB_NAMESPACE }}/debian-desktop:12-${{ steps.date.outputs.stamp }}-${{ steps.platform.outputs.suffix }}"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push (per-platform)
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: debian-desktop/Dockerfile
+          platforms: ${{ matrix.platform }}
+          push: true
+          pull: true
+          provenance: false
+          build-args: |
+            BASE_IMAGE=${{ env.REGISTRY }}/${{ env.OWNER }}/debian:12
+          tags: ${{ steps.tags.outputs.list }}
+
+  manifest-desktop:
+    name: Publish multi-arch manifest for debian-desktop
+    needs: build-desktop
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute date stamp
+        id: date
+        run: echo "stamp=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Check Docker Hub credentials
+        id: dockerhub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::DOCKERHUB_USERNAME/DOCKERHUB_TOKEN not set; skipping Docker Hub manifest publish."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: steps.dockerhub.outputs.enabled == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build multi-arch manifest on ghcr.io (primary, dated, aliases)
+        run: |
+          set -euo pipefail
+          IMG="${{ env.REGISTRY }}/${{ env.OWNER }}/debian-desktop"
+          PRIMARY="12"
+          DATE="${{ steps.date.outputs.stamp }}"
+          DESC="$(cat debian-desktop/README.md)"
+
+          docker buildx imagetools create \
+            --annotation "index:org.opencontainers.image.description=$DESC" \
+            -t "$IMG:$PRIMARY-$DATE" \
+            "$IMG:$PRIMARY-$DATE-amd64" \
+            "$IMG:$PRIMARY-$DATE-arm64"
+
+          for tag in "$PRIMARY" bookworm latest; do
+            docker buildx imagetools create \
+              --annotation "index:org.opencontainers.image.description=$DESC" \
+              -t "$IMG:$tag" \
+              "$IMG:$PRIMARY-amd64" \
+              "$IMG:$PRIMARY-arm64"
+          done
+
+      - name: Build multi-arch manifest on Docker Hub (primary, dated, aliases)
+        if: steps.dockerhub.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          IMG="docker.io/${{ env.DOCKERHUB_NAMESPACE }}/debian-desktop"
+          PRIMARY="12"
+          DATE="${{ steps.date.outputs.stamp }}"
+
+          docker buildx imagetools create \
+            -t "$IMG:$PRIMARY-$DATE" \
+            "$IMG:$PRIMARY-$DATE-amd64" \
+            "$IMG:$PRIMARY-$DATE-arm64"
+
+          for tag in "$PRIMARY" bookworm latest; do
+            docker buildx imagetools create \
+              -t "$IMG:$tag" \
               "$IMG:$PRIMARY-amd64" \
               "$IMG:$PRIMARY-arm64"
           done
