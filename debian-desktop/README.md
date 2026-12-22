@@ -19,12 +19,12 @@ Once running, open the **Desktop** tab in the Microsandbox dashboard (or forward
 
 ## What's inside
 
-`debian:bookworm` plus:
+Built on [`debian:12`](../debian) (`ghcr.io/superradcompany/debian:12` — Debian 12 with Node.js 22 LTS, Python 3, `git`, `ripgrep`, `fd`, `build-essential`, `curl`, `jq`, and `/workspace`), plus:
 
 - **Init & services:** `systemd` (`/sbin/init` -> `/lib/systemd/systemd`) with `msb-vnc.service` and `msb-desktop.service` enabled (`Restart=always`), running the VNC and desktop session under the unprivileged `msb` user (with passwordless `sudo`).
 - **VNC server:** `Xtigervnc` bound to `127.0.0.1:5900` with dynamic browser resize (`AcceptSetDesktopSize=1`) and native bidirectional `CLIPBOARD` sync (`SendPrimary=0`, `SetPrimary=0`).
 - **Desktop & browser:** `openbox`, `tint2`, `xfce4-terminal`, `chromium` (running non-root as `msb` with Chromium's native Linux namespace + seccomp sandbox enabled), `feh` + curated wallpapers (`/usr/share/backgrounds/msb`, switchable via right-click -> **Background** or `msb-wallpaper`), `xsettingsd` + `msb-desktop-scale` (live 1×/2× HiDPI scaling), and DejaVu / Liberation / Noto Emoji fonts.
-- **Automation & CLI tools:** `xdotool`, `scrot`, `xclip`, `bash`, `curl`, `git`, `jq`, `sudo`, `iproute2`, `procps`.
+- **Automation tools:** `xdotool`, `scrot`, `xclip`.
 
 ### Configuration environment variables
 
