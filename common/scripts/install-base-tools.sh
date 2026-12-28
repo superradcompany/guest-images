@@ -9,8 +9,10 @@ apt-get install -y --no-install-recommends \
   bash \
   ca-certificates \
   curl \
+  fuse-overlayfs \
   git \
   iproute2 \
+  iptables \
   jq \
   less \
   openssh-client \

@@ -120,7 +120,7 @@ jobs:
         run: |
           docker run --rm --platform ${{ matrix.platform }} \
             ${{ matrix.image.name }}:smoke-${{ steps.platform.outputs.suffix }} \
-            sh -c 'set -eu; for bin in bash git curl wget jq rg fd gcc make python3 pip3 node npm npx; do command -v "$bin" >/dev/null; done; node -e "const [maj] = process.versions.node.split(\".\").map(Number); if (maj < 22) process.exit(1)"; python3 -m venv /tmp/smoke-venv && rm -rf /tmp/smoke-venv; test -d /workspace; echo "base dev stack verified: node $(node -v), $(python3 --version)"'
+            sh -c 'set -eu; for bin in bash git curl wget jq rg fd gcc make python3 pip3 node npm npx ip iptables fuse-overlayfs; do command -v "$bin" >/dev/null; done; node -e "const [maj] = process.versions.node.split(\".\").map(Number); if (maj < 22) process.exit(1)"; python3 -m venv /tmp/smoke-venv && rm -rf /tmp/smoke-venv; test -d /workspace; echo "base dev stack verified: node $(node -v), $(python3 --version)"'
 
       - name: Check Docker Hub credentials
         id: dockerhub
