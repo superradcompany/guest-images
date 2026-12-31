@@ -1,0 +1,289 @@
+name: Images / GitHub Actions Runner
+
+# Builds the platform runner image for Microsandbox CI runner profiles
+# (ubuntu-gha-runner). Every run lints and tests the shared entrypoint, then
+# builds and boot-smokes the image. Pull requests stop there; main and the
+# weekly schedule push, so Ubuntu patches and actions/runner updates land
+# before GitHub retires old runner versions. Deployments pin the pushed digest.
+on:
+  pull_request:
+    paths:
+      - ubuntu-gha-runner/**
+      - common/gha-runner/**
+      - .github/workflows/build-gha-runner.yml
+  push:
+    branches: [main]
+    paths:
+      - ubuntu-gha-runner/**
+      - common/gha-runner/**
+      - .github/workflows/build-gha-runner.yml
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      runner_version:
+        description: actions/runner version (blank = latest release).
+        type: string
+        default: ""
+
+concurrency:
+  group: build-gha-runner-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/ubuntu-gha-runner
+  PRIMARY_TAG: "24.04"
+  DISTRO_ALIAS: noble
+
+jobs:
+  test:
+    name: Lint and test the entrypoint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check syntax
+        run: |
+          bash -n common/gha-runner/entrypoint.sh
+          bash -n common/gha-runner/test-entrypoint.sh
+
+      - name: ShellCheck
+        run: shellcheck common/gha-runner/entrypoint.sh common/gha-runner/test-entrypoint.sh
+
+      - name: Run the hermetic entrypoint tests
+        run: bash common/gha-runner/test-entrypoint.sh
+
+  build:
+    name: Build ubuntu-gha-runner
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve the runner release and its checksum
+        id: runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.runner_version }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED" ]]; then
+            [[ "$REQUESTED" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::invalid runner version'; exit 1; }
+            release=$(gh api "repos/actions/runner/releases/tags/v${REQUESTED}")
+          else
+            release=$(gh api repos/actions/runner/releases/latest)
+          fi
+          version=$(jq -r '.tag_name | ltrimstr("v")' <<<"$release")
+          asset="actions-runner-linux-x64-${version}.tar.gz"
+          digest=$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest // empty' <<<"$release")
+          [[ "$digest" == sha256:* ]] || { echo "::error::no published sha256 digest for $asset"; exit 1; }
+          {
+            echo "version=$version"
+            echo "sha256=${digest#sha256:}"
+            echo "date=$(date -u +%Y-%m-%d)"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Build once into the local Docker engine so the smoke tests and the
+      # publish step below operate on the exact same image without rebuilding.
+      # Weekly scheduled runs bypass layer cache and re-pull the base image so
+      # OS security patches always refresh.
+      - name: Build
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ubuntu-gha-runner/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          pull: true
+          no-cache: ${{ github.event_name == 'schedule' }}
+          build-args: |
+            UBUNTU_VERSION=${{ env.PRIMARY_TAG }}
+            IMAGE_OS=ubuntu24
+            RUNNER_VERSION=${{ steps.runner.outputs.version }}
+            RUNNER_SHA256=${{ steps.runner.outputs.sha256 }}
+          tags: ubuntu-gha-runner:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # dockerd refuses to start when daemon.json and its command line both
+      # set an option, so this proves the shipped config boots overlay2. The
+      # anonymous volume gives /var/lib/docker a filesystem overlay2 accepts.
+      - name: Smoke test dockerd with the image's daemon.json
+        run: |
+          docker run --rm --privileged \
+            --mount type=volume,dst=/var/lib/docker \
+            --entrypoint bash ubuntu-gha-runner:smoke -c '
+              set -euo pipefail
+              dockerd >/tmp/dockerd.log 2>&1 &
+              for _ in $(seq 60); do
+                timeout 5 docker info >/dev/null 2>&1 && break
+                sleep 0.5
+              done
+              driver="$(timeout 10 docker info --format "{{.Driver}}" || true)"
+              echo "storage driver: ${driver:-none}"
+              if [[ "$driver" != overlay2 ]]; then
+                tail -n 50 /tmp/dockerd.log
+                exit 1
+              fi'
+
+      # With no boot secret the entrypoint must get dockerd ready on overlay2
+      # (else exit 10) and then exit 11.
+      - name: Smoke test the entrypoint boot path
+        run: |
+          rc=0
+          docker run --rm --privileged \
+            --mount type=volume,dst=/var/lib/docker \
+            -e MSB_BOOT_SECRET_WAIT_SECS=3 \
+            ubuntu-gha-runner:smoke || rc=$?
+          if [[ "$rc" != 11 ]]; then
+            echo "::error::expected the entrypoint to exit 11 without a boot secret, got ${rc}"
+            exit 1
+          fi
+
+      # Run the shipped msb-runner-entrypoint.sh with a sleeping Runner.Listener
+      # shim so the exact setpriv -> env LD_PRELOAD -> Runner.Listener exec chain
+      # is exercised on Linux: verify same-UID /proc/<pid>/environ fails with
+      # Permission denied while the listener is alive, child processes see no
+      # LD_PRELOAD, and the boot-secret file is deleted.
+      - name: Smoke test /proc/environ isolation via msb-runner-entrypoint.sh
+        run: |
+          docker run -i --rm --privileged \
+            --mount type=volume,dst=/var/lib/docker \
+            --entrypoint bash ubuntu-gha-runner:smoke <<'SCRIPT'
+          set -euo pipefail
+          work="$(mktemp -d)"
+          chmod 755 "$work"
+          mkdir -p "${work}/secret" "${work}/home/bin"
+          cat >"${work}/home/bin/Runner.Listener" <<'PY'
+          #!/usr/bin/python3
+          import os, subprocess, time
+          with open("/tmp/listener.info", "w") as f:
+              f.write(f"PID={os.getpid()}\n")
+              f.write(f"JIT={os.environ.get('ACTIONS_RUNNER_INPUT_JITCONFIG', '')}\n")
+              f.write(f"CHILD_LD={os.environ.get('LD_PRELOAD', '')}\n")
+          subprocess.run(["sh", "-c", 'test -z "${LD_PRELOAD:-}"'], check=True)
+          time.sleep(10)
+          PY
+          chmod 755 "${work}/home/bin/Runner.Listener"
+          chown -R runner:runner "${work}/home"
+          # Prove the real shipped Runner.Listener is a direct dynamically linked
+          # ELF binary (matching the #!/usr/bin/python3 shim with no extra env hop).
+          ldd /home/runner/bin/Runner.Listener >/dev/null
+          printf '%s\n' 'smoke-secret-value' >"${work}/secret/ACTIONS_RUNNER_JITCONFIG"
+
+          MSB_BOOT_SECRET_DIR="${work}/secret" \
+          MSB_RUNNER_HOME="${work}/home" \
+            /usr/local/bin/msb-runner-entrypoint.sh >/tmp/entrypoint.log 2>&1 &
+          ep_pid=$!
+
+          for _ in $(seq 60); do
+            [[ -s /tmp/listener.info ]] && break
+            sleep 0.2
+          done
+          cat /tmp/listener.info
+          lpid="$(awk -F= '/^PID=/{print $2}' /tmp/listener.info)"
+          [[ -n "$lpid" ]]
+          grep -qx 'JIT=smoke-secret-value' /tmp/listener.info
+          grep -qx 'CHILD_LD=' /tmp/listener.info
+          if [[ -e "${work}/secret/ACTIONS_RUNNER_JITCONFIG" ]]; then
+            echo "::error::boot secret file was not deleted"
+            exit 1
+          fi
+          kill -0 "$lpid"
+          probe_err="$(setpriv --reuid=runner --regid=runner --init-groups -- cat "/proc/${lpid}/environ" 2>&1 >/dev/null || true)"
+          if setpriv --reuid=runner --regid=runner --init-groups -- cat "/proc/${lpid}/environ" >/dev/null 2>&1; then
+            echo "::error::same-UID runner process could read /proc/${lpid}/environ"
+            kill -KILL "$lpid" "$ep_pid" 2>/dev/null || true
+            exit 1
+          fi
+          kill -0 "$lpid"
+          grep -qi 'permission denied' <<<"$probe_err" || {
+            echo "::error::expected Permission denied reading /proc/${lpid}/environ, got: ${probe_err}"
+            kill -KILL "$lpid" "$ep_pid" 2>/dev/null || true
+            exit 1
+          }
+          kill -TERM "$ep_pid" 2>/dev/null || true
+          wait "$ep_pid" || true
+          SCRIPT
+
+      - name: Publish
+        id: build
+        if: github.event_name != 'pull_request'
+        env:
+          RUNNER_VERSION: ${{ steps.runner.outputs.version }}
+          RUNNER_DATE: ${{ steps.runner.outputs.date }}
+        run: |
+          set -euo pipefail
+          tags=(
+            "${IMAGE}:${PRIMARY_TAG}"
+            "${IMAGE}:${DISTRO_ALIAS}"
+            "${IMAGE}:latest"
+            "${IMAGE}:${PRIMARY_TAG}-runner-${RUNNER_VERSION}-${RUNNER_DATE}"
+            "${IMAGE}:sha-${GITHUB_SHA}"
+          )
+          for tag in "${tags[@]}"; do
+            docker tag ubuntu-gha-runner:smoke "$tag"
+            docker push "$tag"
+          done
+          repo_digest="$(docker inspect --format='{{index .RepoDigests 0}}' "${IMAGE}:sha-${GITHUB_SHA}")"
+          digest="${repo_digest#*@}"
+          [[ "$digest" == sha256:* ]] || { echo "::error::failed to resolve pushed digest from ${repo_digest}"; exit 1; }
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      # Platform runner sandboxes pull the default runner image anonymously so
+      # customer orgs never need GHCR credentials. Fail loudly if the GHCR
+      # package is still private before anyone pins the digest.
+      - name: Verify anonymous pull access
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          repo="${IMAGE#ghcr.io/}"
+          repo="${repo,,}"
+          token="$(curl -fsSL "https://ghcr.io/token?service=ghcr.io&scope=repository:${repo}:pull" | jq -r '.token // empty')"
+          if [[ -z "$token" ]]; then
+            echo "::error::anonymous GHCR token request failed for ${repo}; set package visibility to Public before pinning ${IMAGE}@${DIGEST}"
+            exit 1
+          fi
+          status="$(curl -sS -o /dev/null -w '%{http_code}' -I \
+            -H "Authorization: Bearer ${token}" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://ghcr.io/v2/${repo}/manifests/${DIGEST}")"
+          if [[ "$status" != "200" ]]; then
+            echo "::error::anonymous pull of ${IMAGE}@${DIGEST} returned HTTP ${status}; set the GHCR package visibility to Public before pinning"
+            exit 1
+          fi
+          echo "Anonymous pull verified for ${IMAGE}@${DIGEST} (HTTP 200)"
+
+      - name: Record the digest to pin
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ steps.runner.outputs.version }}
+        run: |
+          {
+            echo "### ubuntu-gha-runner"
+            echo ""
+            echo "- actions/runner: \`${VERSION}\`"
+            echo "- pin in \`config/shared.yaml\` (\`ci.default_runner_image\`) or env var \`CI_DEFAULT_RUNNER_IMAGE\`:"
+            echo "  \`${IMAGE}@${DIGEST}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

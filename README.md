@@ -8,6 +8,7 @@ Official base and platform images for [microsandbox](https://github.com/superrad
 |-------|------|------|---------|-------------|------|
 | [`debian`](./debian) | `debian:bookworm-slim` | agent (PID 1) | Node.js 22, Python 3, `git`, `curl`, `ripgrep`, `fd`, `jq`, `build-essential` | `:12`, `:bookworm` | `microsandbox/debian:12` |
 | [`debian-desktop`](./debian-desktop) | `debian:12` | systemd | `debian:12` plus `Xtigervnc` (:5900), Openbox, tint2, Chromium, `xdotool`, `scrot`, `xclip` | `:12`, `:bookworm` | `microsandbox/debian-desktop:12` |
+| [`ubuntu-gha-runner`](./ubuntu-gha-runner) | `ubuntu:24.04` | entrypoint (one-shot) | Docker Engine (`overlay2` + BuildKit), Compose, Buildx, Node.js 22, Python 3, pinned `actions/runner` | `:24.04`, `:noble` | `ghcr.io/superradcompany/ubuntu-gha-runner:24.04` |
 
 ## Bare init base images
 
